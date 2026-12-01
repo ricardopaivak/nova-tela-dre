@@ -113,6 +113,27 @@
   .pp-btns{display:flex;justify-content:flex-end;padding:4px 8px 8px}
   th.ano .rm{position:absolute;left:3px;top:2px;display:none;color:#c00;cursor:pointer;font-weight:bold;padding:0 3px}
   th.ano:hover .rm{display:inline}
+  /* Coluna fantasma: inclui período; "×" no cabeçalho (hover) remove */
+  th.fant{width:130px;border:1px dashed #9a99c4!important;background:#fafaff!important;color:#7a79a8;font-weight:normal;text-align:center;cursor:pointer;white-space:nowrap}
+  td.fant{border-left:1px dashed #c9c8e2!important;border-right:1px dashed #c9c8e2!important;background:#fcfcff;cursor:pointer}
+  th.fant:hover{background:#eceaf8!important;color:#4b4a7a;border-color:#4b4a7a!important}
+  .menu-col{display:none;position:fixed;z-index:60;background:#fff;border:1px solid #999;box-shadow:2px 2px 4px rgba(0,0,0,.25);font:12px Tahoma,sans-serif;padding:2px 0;min-width:170px}
+  .menu-col div{padding:4px 14px;cursor:pointer}
+  .menu-col div:hover{background:#4b4a7a;color:#fff}
+  .menu-col div.off{color:#aaa;cursor:default;background:none}
+  th.ano.sel{background:#dcdaf0!important;box-shadow:inset 0 -2px 0 #4b4a7a}
+  .btn.svg:disabled{opacity:.35;cursor:default}
+  /* Opção 5: uma linha por coluna na barra, "×" para remover e link "+ Incluir coluna" */
+  #barCols{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px 8px}
+  #barCols label{gap:6px}
+  #barCols .rmcol{display:inline-block;width:14px;color:#c00;font-weight:bold;cursor:pointer;text-align:center}
+  #barCols .rmcol.off{cursor:default}
+  #barCols .rmcol:not(.off):hover{background:#fbe3e3}
+  #barCols .inccol{color:#4b4a7a;text-decoration:none;margin-left:2px;font-size:12px}
+  #barCols .inccol:hover{text-decoration:underline}
+  th.fim{width:0;padding:0;border:none!important}
+  #barCols label.qtd{margin-right:18px;padding-right:14px;border-right:1px solid #ccc}
+  #barCols label.qtd select{width:44px}
   th.add{width:52px;white-space:nowrap;text-align:center}
   th.add button{border:1px dashed #4b4a7a;background:#fff;color:#4b4a7a;font-weight:bold;cursor:pointer;width:20px;height:18px;line-height:14px;padding:0;margin:0 1px}
   th.add button:hover{background:#4b4a7a;color:#fff}
@@ -207,6 +228,7 @@
   <select id="periodicidade" title="Periodicidade das colunas" onchange="trocaPeriodicidade(this.value)"><option value="A">Anual</option><option value="T">Trimestral</option><option value="M">Mensal</option></select>
   <span class="sep"></span>
   <button class="btn dd" onclick="abreMenu(event,'mCen')">Cenário/Filial</button><span class="sep"></span>
+
   <button class="btn" onclick="sugerirPreenchimento()">Sugerir Preenchimento</button>
   <span class="dica">&#9432;<span class="dica-txt">Ao clicar em "Sugerir Preenchimento" iremos realizar a vinculação das contas sintéticas de resultado à estrutura da DRE selecionada.<br><br>As contas do grupo <b>5 - Outros</b> não são consideradas na sugestão e devem ser vinculadas manualmente, se necessário.<br><br>Ao final da sugestão orientamos que realize a conferência das informações.</span></span>
   <span class="sep"></span>
@@ -214,6 +236,7 @@
 </div>
 
 
+<div id="menuCol" class="menu-col"></div>
 <div class="colunas" id="barCols"><label>1ª Coluna <select><option>2026</option></select> <input class="desc" value="2026"></label><label>2ª Coluna <select><option>2025</option></select> <input class="desc" value="2025"></label></div>
 <div class="area-sup">
 <table>
@@ -440,6 +463,23 @@ function recua(c){
  if(c.t==='L'){const i=new Date(c.ini),f=new Date(c.fim);i.setFullYear(i.getFullYear()-1);f.setFullYear(f.getFullYear()-1);return{t:'L',y:i.getFullYear(),n:1,ini:i,fim:f}}
  return c.n>1?mkCol(c.t,c.y,c.n-1):mkCol(c.t,c.y-1,PER[c.t].q);
 }
+/* Opção 2: a quantidade de colunas é escolhida na lista "Qtd. Colunas"; aumentar inclui períodos anteriores ao da última coluna, diminuir remove as últimas */
+function qtdColunas(q){q=Math.max(1,Math.min(MAX_COL,q));if(q===cols.length)return;const tira=[];while(cols.length>q)tira.push(rotulo(cols.pop()));if(tira.length){guardaQtd();fechaPop();render();msg('Coluna(s) '+tira.join(', ')+' removida(s).');return}while(cols.length<q)addColuna()}
+/* Opção 3: menu de botão direito no cabeçalho da coluna */
+function menuCol(e,i){e.preventDefault();fechaPop();const m=document.getElementById('menuCol');
+ const podeInc=cols.length<MAX_COL,podeRem=i>0;
+ m.innerHTML=`<div class="${podeInc?'':'off'}" onclick="${podeInc?`insereColuna(${i})`:''}">Inserir coluna à direita</div><div class="${podeRem?'':'off'}" onclick="${podeRem?`remColuna(${i})`:''}">Remover esta coluna</div>`;
+ m.style.display='block';m.style.left=Math.min(e.clientX,innerWidth-m.offsetWidth-6)+'px';m.style.top=e.clientY+'px'}
+function insereColuna(i){if(cols.length>=MAX_COL)return;let c=recua(cols[i]);while(cols.some(x=>mesmo(x,c)))c=recua(c);cols.splice(i+1,0,c);colNova=i+1;guardaQtd();fechaPop();render();msg('Coluna '+rotulo(c)+' incluída.')}
+document.addEventListener('mousedown',e=>{const m=document.getElementById('menuCol');if(m&&!e.target.closest('#menuCol'))m.style.display='none'});
+document.addEventListener('click',e=>{if(e.target.closest('#menuCol div'))document.getElementById('menuCol').style.display='none'});
+/* Opção 4: botões Incluir/Excluir coluna na barra de ferramentas; Excluir age sobre a coluna selecionada (clique no cabeçalho) */
+let colSel=-1;
+function selCol(i){colSel=i;document.querySelectorAll('#cabAnos th.ano').forEach((t,k)=>t.classList.toggle('sel',k===i));estadoBtCol()}
+function estadoBtCol(){const a=document.getElementById('bIncCol'),b=document.getElementById('bExcCol');if(!a)return;a.disabled=cols.length>=MAX_COL;b.disabled=!(colSel>0&&colSel<cols.length);
+ a.title=a.disabled?'Limite de '+MAX_COL+' colunas atingido':'Incluir coluna ('+cols.length+' de '+MAX_COL+')';b.title=colSel===0?'A 1ª coluna não pode ser excluída':b.disabled?'Selecione uma coluna (clique no cabeçalho) para excluir':'Excluir a '+(colSel+1)+'ª coluna'}
+function incluiColBarra(){addColuna();colSel=cols.length-1;render()}
+function excluiColBarra(){if(!(colSel>0))return;const i=colSel;colSel=-1;remColuna(i)}
 function addColuna(){if(cols.length>=MAX_COL)return;let c=recua(cols[cols.length-1]);while(cols.some(x=>mesmo(x,c)))c=recua(c);cols.push(c);colNova=cols.length-1;guardaQtd();fechaPop();render();msg('Coluna '+rotulo(c)+' incluída.')}
 function remColuna(i){if(i===0)return;const c=cols.splice(i,1)[0];guardaQtd();fechaPop();render();msg('Coluna '+rotulo(c)+' removida.')}
 /* Lista de periodicidade x colunas:
@@ -471,8 +511,8 @@ function barPeriodo(i,v){
 function barTituloVivo(i,v){const e=document.querySelectorAll('#cabAnos th.ano .per')[i];if(e)e.textContent=(v.trim()||rotulo(cols[i]))+' ▾'}
 function barTitulo(i,v){v=v.trim();cols[i].tit=v===rotulo(cols[i])?'':v;render()}
 function renderCab(){
- renderBarCols();
- document.getElementById('cabAnos').innerHTML='<th class="desc">Descrição</th>'+cols.map((c,i)=>`<th class="ano${i===colNova?' novo':''}${pop&&pop.i===i?' aberto':''}" title="${dd(c.ini)} a ${dd(c.fim)} — clique para alterar o período">${i?`<span class="rm" title="Remover coluna" onclick="event.stopPropagation();remColuna(${i})">×</span>`:''}<span class="per" onclick="abrePop(event,${i})">${c.tit||rotulo(c)} ▾</span></th>`).join('')+'<th class="add">'+(cols.length>1?'<button title="Remover última coluna" onclick="remColuna(cols.length-1)">−</button>':'')+(cols.length<MAX_COL?'<button title="Adicionar coluna ('+cols.length+' de '+MAX_COL+')" onclick="addColuna()">+</button>':'')+'</th>';
+ renderBarCols();setTimeout(estadoBtCol);
+ document.getElementById('cabAnos').innerHTML='<th class="desc">Descrição</th>'+cols.map((c,i)=>`<th class="ano${i===colNova?' novo':''}${pop&&pop.i===i?' aberto':''}" title="${dd(c.ini)} a ${dd(c.fim)} — clique para alterar o período">${i?`<span class="rm" title="Remover coluna" onclick="event.stopPropagation();remColuna(${i})">×</span>`:''}<span class="per" onclick="abrePop(event,${i})">${c.tit||rotulo(c)} ▾</span></th>`).join('')+(cols.length<MAX_COL?'<th class="fant" onclick="addColuna()" title="Incluir coluna ('+cols.length+' de '+MAX_COL+')">+ Adicionar período</th>':'<th class="fim"></th>');
 }
 /* ---- Popover de período ---- */
 function abrePop(e,i){
@@ -524,7 +564,7 @@ function render(){
  itens.forEach((it,i)=>{
   const tr=document.createElement('tr');
   tr.className=(it.neg?'neg ':'')+(it.t?'t ':'')+(i===sel?'sel':'');
-  const vals=cols.map((_,k)=>`<td class="n${k===colNova?' novo':''}">${VAL[i]?fv(VAL[i][k]):''}</td>`).join('')+'<td></td>';
+  const vals=cols.map((_,k)=>`<td class="n${k===colNova?' novo':''}">${VAL[i]?fv(VAL[i][k]):''}</td>`).join('')+(cols.length<MAX_COL?'<td class="fant" onclick="addColuna()"></td>':'<td></td>');
   tr.innerHTML=`<td>${it.d}</td>${vals}`;
   tr.onclick=()=>{if(i===sel)return;if(editando&&!confirm('Há alterações não salvas nas contas contábeis. Descartar?'))return;if(editando)cancelaContas();sel=i;contaSel=-1;render()};
   tb.appendChild(tr);
